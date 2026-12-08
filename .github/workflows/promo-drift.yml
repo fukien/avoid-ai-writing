@@ -80,6 +80,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
+          issues_enabled="$(gh api "repos/$GITHUB_REPOSITORY" --jq '.has_issues')"
+          if [ "$issues_enabled" = "false" ]; then
+            echo "::notice::Issues are disabled. See the job summary for the drift report."
+            exit 0
+          fi
+
           title="Promo surfaces have drifted from the canonical counts"
           {
             echo "The counts in this repo's README moved and one or more"
