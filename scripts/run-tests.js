@@ -8,8 +8,8 @@ const root = path.resolve(__dirname, '..');
 /** Default `npm test` suites, in run order. */
 const SUITES = [
   'scripts/flatten-skill.test.js',
+  'scripts/patterns-contents.test.js',
   'scripts/editorial-cards.test.js',
-  'scripts/vale-export-sample.test.js',
   'scripts/reference-loading.test.js',
   'detector/patterns.test.js',
   'detector/categories.test.js',
@@ -17,13 +17,20 @@ const SUITES = [
   'scripts/corpus.test.js',
   'scripts/corpus-intake-example.test.js',
   'scripts/check-style.test.js',
+  'scripts/build-vale.test.js',
+  'scripts/vale-cases.test.js',
   'scripts/normalize-quotes.test.js',
+  'scripts/diff-spans.test.js',
+  'scripts/edit-receipt.test.js',
+  'scripts/repetition.test.js',
+  'playground/audit.test.js',
   'scripts/verify-release-versions.test.js',
   'scripts/fp-measure.test.js',
   'scripts/fp-preprocess.test.js',
   'scripts/fp-compare.test.js',
   'scripts/self-scan.test.js',
   'scripts/self-scan-diagnostics.test.js',
+  'scripts/self-scan-cli.test.js',
   'scripts/test-canonical-skill-package.js',
   'bin/avoid-ai-writing.test.js',
   'bin/avoid-ai-writing-gate.test.js',
@@ -33,6 +40,10 @@ const SUITES = [
   'scripts/rewrite-eval-opencode.test.js',
   'scripts/fp-measure-cli.test.js',
   'scripts/check-detect-audit.test.js',
+  'scripts/cursor-description-parity.test.js',
+  'scripts/carve-out-recall.test.js',
+  'scripts/directory-plugin.test.js',
+  'scripts/bundled-categories-links.test.js',
 ];
 
 function resolveSuite(arg) {
