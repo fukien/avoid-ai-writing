@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Sync main with upstream
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh api \
