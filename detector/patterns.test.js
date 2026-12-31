@@ -946,6 +946,18 @@ test('chatbot artifacts score as P0 critical', () => {
   assert.equal(AIDetector.SEVERITY_LABELS[chatbotIssues[0].severity], 'P0');
 });
 
+test('#663: chatbot artifacts fire before whitespace and at end of text', () => {
+  const tail = 'The balance fell last quarter because two customers paid early.';
+  for (const phrase of ['Great question!', 'Certainly!', 'Absolutely!', 'Excellent point!']) {
+    const r = AIDetector.analyzeText(`${phrase} ${tail}`);
+    const chatbotIssues = r.issues.filter((i) => i.type === 'chatbot');
+    assert.equal(chatbotIssues.length, 1, `${phrase} followed by a space should flag as chatbot`);
+  }
+  const atEnd = AIDetector.analyzeText(`The balance fell last quarter because two customers paid early. Certainly!`);
+  const atEndIssues = atEnd.issues.filter((i) => i.type === 'chatbot');
+  assert.equal(atEndIssues.length, 1, 'a chatbot phrase at the end of the text should flag');
+});
+
 test('crypto-shill social post with hashtag block + bullet-NP lists flags', () => {
   // Reported 2026-05-16 as a "skipped" detection. Avoids every Tier 1
   // word ("delve", "robust", "leverage") and substitutes synonyms the
@@ -1839,6 +1851,81 @@ test('tier1-clarity leaves "features" alone as a plural noun', () => {
   ]) {
     assert.equal(featuresHit(text), undefined, `"features" read as a verb in: ${text}`);
   }
+});
+
+test('#662: comprehensive income and the noun leverage stay clean', () => {
+  const pad = ' The team wrote this short note for the weekly summary and shared it.';
+  const tier1 = (text) => AIDetector.analyzeText(text + pad).issues
+    .filter((i) => i.type === 'tier1').map((i) => i.text.toLowerCase()).sort();
+  for (const text of [
+    // Coca-Cola and Caterpillar, 2020 Form 10-K.
+    "The related consolidated statements of income, comprehensive income, shareowners' equity and cash flows for each of the three years in the period ended December 31, 2020.",
+    "Cat Financial's six-month covenant leverage ratio was 6.74 to 1 and year-end covenant leverage ratio was 6.95 to 1.",
+    'We use financial metrics that focus on liquidity, leverage, cash flow and margins.',
+    'Accumulated other comprehensive loss rose.',
+    'Comprehensive (loss) income was lower.',
+    'Other comprehensive\nincome fell.',
+    'Consolidated Statements of Comprehensive Income (Loss) follow.',
+    'Leverage declined to 2.1 times earnings.',
+    'Leverage: 3.1 times at year end.',
+    'The company reduced leverage during the year.',
+    'Management monitors capital, liquidity and leverage.',
+    'The increase in leverage reflects new debt.',
+    'The risk is due to leverage and currency exposure.',
+    'That gives us more leverage with suppliers.',
+    'Funds use leverage to raise returns.',
+    'We remain in compliance with our leverage covenant.',
+    "The firm's leverage rose again.",
+    'High-leverage work goes to the senior team.',
+    'Think about these new leverage points.',
+    'The power and leverage you can create is large.',
+    'The company lowered leverage and raised its dividend.',
+    'Debt leverage reflects the borrowing levels of the company.',
+    'Leverage stood at 2.1 times earnings.',
+    'Leverage grew during the year.',
+    'A comprehensive loss of $2 million was recorded.',
+    'Other comprehensive\n        income fell.',
+  ]) assert.deepEqual(tier1(text), [], text);
+
+  for (const text of [
+    'We leverage our network to grow faster.',
+    'We leverage ratios to evaluate performance.',
+    'They leverage points to reward customers.',
+    'Teams leverage the platform for reviews.',
+    'Companies that leverage data win more often.',
+    'There are many tools you can leverage.',
+    'Learn how to leverage, extend and deploy the tool.',
+    'We build and leverage internal tools.',
+    'They leverage in-house tools for this.',
+    'Leverage our platform to grow.',
+    "Let's leverage what we have.",
+    'We leverage\na shared cache for builds.',
+    'Startups leverage machine learning and data.',
+  ]) assert.deepEqual(tier1(text), ['leverage'], text);
+  for (const text of [
+    'We wrote a comprehensive guide for new staff.',
+    'A comprehensive incoming inspection plan helps.',
+    'A comprehensive income tax guide is on the shelf.',
+    'A comprehensive loss prevention plan is in place.',
+    'The report is comprehensive\n\n        income is covered later.',
+    'Comprehensive income reporting needs a comprehensive review.',
+  ]) assert.deepEqual(tier1(text), ['comprehensive'], text);
+  assert.deepEqual(tier1('We leverage a comprehensive framework to help every customer reach their goals.'),
+    ['comprehensive', 'leverage']);
+  assert.deepEqual(tier1('The review was non-comprehensive.'), []);
+});
+
+test('#662: a passed-over leverage or comprehensive is not highlighted', () => {
+  const noun = 'The covenant leverage ratio and comprehensive income are in the notes.';
+  const verb = 'We leverage a comprehensive framework to help every customer reach their goals.';
+  const result = AIDetector.analyzeText(`${noun} ${verb}`);
+  assert.equal(result.highlight_sentence_for_ai.length, 1);
+  assert.equal(result.highlight_sentence_for_ai[0].start, noun.length + 1);
+
+  // Every flagged use is highlighted, not only the first.
+  const gap = 'The bus was late. It rained at noon. Lunch was soup.';
+  const twice = AIDetector.analyzeText(`We leverage the cache. ${gap} Teams leverage the queue.`);
+  assert.equal(twice.highlight_sentence_for_ai.length, 2);
 });
 
 test('features: noun findings never inherit verb highlight regions', () => {
@@ -4156,6 +4243,18 @@ test('#505-#507: the new frames stay linear on adversarial input', () => {
   for (const [name, build, base] of attacks) {
     const { small, large } = timeScaling(build, base);
     assert.ok(large < small * 8, `${name}: 4x input took ${(large / small).toFixed(1)}x time (${small.toFixed(1)}ms vs ${large.toFixed(1)}ms)`);
+  }
+});
+
+test('a run of abbreviation dots after "not simply" scans in bounded time', () => {
+  // Two branches of NP_CLAUSE_CHAR once matched the same dot, so each extra
+  // "v." doubled the scan. 24 of them took over 3 s; now it is milliseconds.
+  const lead = 'The team met on Monday to review the plan. It is not simply ';
+  for (const token of ['v.', 'p.', 'u.s.']) {
+    const started = performance.now();
+    AIDetector.analyzeText(lead + token.repeat(24));
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < 1000, `24 x "${token}" took ${elapsed.toFixed(0)}ms`);
   }
 });
 
